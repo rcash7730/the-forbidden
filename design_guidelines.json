@@ -1,0 +1,176 @@
+{
+  "app_name": "CyberDeck",
+  "personality": "7 Dark-First Utility DARK",
+  "personality_one_liner": "A professional cyberpunk operations center that balances raw data density with striking neon utility.",
+  "color": {
+    "surface": "#121417",
+    "onSurface": "#E5E7EB",
+    "surfaceSecondary": "#1A1D21",
+    "onSurfaceSecondary": "#D1D5DB",
+    "surfaceTertiary": "#25292E",
+    "onSurfaceTertiary": "#9CA3AF",
+    "surfaceInverse": "#F3F4F6",
+    "onSurfaceInverse": "#121417",
+    "brand": "#00FF9D",
+    "brandPrimary": "#00FF9D",
+    "onBrandPrimary": "#001A10",
+    "brandSecondary": "#00CC7D",
+    "onBrandSecondary": "#001A10",
+    "brandTertiary": "#0B2E20",
+    "onBrandTertiary": "#00FF9D",
+    "success": "#39FF14",
+    "onSuccess": "#051405",
+    "warning": "#FFB000",
+    "onWarning": "#1A1100",
+    "error": "#FF2A2A",
+    "onError": "#1A0404",
+    "info": "#00E5FF",
+    "onInfo": "#001A1C",
+    "border": "#2E3338",
+    "borderStrong": "#00FF9D",
+    "divider": "#25292E"
+  },
+  "typography": {
+    "displayFontFamily": "Rajdhani",
+    "textFontFamily": "IBM Plex Sans",
+    "monoFontFamily": "Space Mono",
+    "scale": {
+      "sm": 12,
+      "base": 14,
+      "lg": 16,
+      "xl": 20,
+      "2xl": 24
+    }
+  },
+  "spacing": {
+    "rule": "Use tight, utilitarian spacing. Modules should feel like stacked tactical components rather than floating soft cards. Prioritize grid alignment and visible structural dividers.",
+    "xs": 4,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 24,
+    "2xl": 32,
+    "3xl": 48
+  },
+  "radius_tokens": {
+    "sm": 4,
+    "md": 8,
+    "lg": 12,
+    "pill": 999
+  },
+  "shadow_tier": "0",
+  "navigation": "bottom_tabs",
+  "icon_set": "Phosphor",
+  "glassmorphism": {
+    "enabled": "false",
+    "do's": [
+      "Use subtle tonal separation instead of glass effects to keep contrast high.",
+      "Use solid surfaceSecondary or surfaceTertiary for elevated elements."
+    ],
+    "dont's": [
+      "Do not use blur over data or text.",
+      "Do not use heavy shadows."
+    ]
+  },
+  "platform_libraries": {
+    "glass": {
+      "ios": "expo-glass-effect",
+      "android": "expo-blur",
+      "low_end_android_fallback": "solid surfaceSecondary"
+    },
+    "image": "expo-image",
+    "blur": "expo-blur",
+    "bottom_sheet": "@gorhom/bottom-sheet",
+    "animation": "react-native-reanimated",
+    "gesture": "react-native-gesture-handler"
+  },
+  "haptics": {
+    "events": {
+      "button_press": "light",
+      "tab_change": "light",
+      "copy_command": "success",
+      "scenario_complete": "success",
+      "toggle_switch": "light"
+    }
+  },
+  "screens": [
+    {
+      "name": "Home",
+      "purpose": "A live 'cyber dashboard' providing real-time stats, XP progress, and quick access to active modules.",
+      "states": {
+        "loading": "Centered terminal-style spinning loader.",
+        "empty": "No active stats yet; generic welcoming cyber illustration with 'Initialize first scan' CTA.",
+        "error": "Terminal-style error text 'Connection Refused' with a retry button."
+      },
+      "layout": "Header with user level/XP. Stacked modules: Live Stats (graph/chart widget), Active Scenario progress bar, Quick Command of the day. Single-line horizontal scroller for recent achievements."
+    },
+    {
+      "name": "Library",
+      "purpose": "Categorized knowledge base covering methodology, OS, networking, and commands.",
+      "states": {
+        "loading": "Skeleton of list items mimicking code lines.",
+        "empty": "No saved topics. Prompt to generate new via AI.",
+        "error": "Unable to fetch library data."
+      },
+      "layout": "Sticky horizontal filter chips (Methodology, Linux, Commands, Python). Vertical scroll of content cards (thumbnail + text layout). Terminal-style code blocks with monospace font and a sticky copy button for commands."
+    },
+    {
+      "name": "Tools",
+      "purpose": "A searchable encyclopedia of pentesting tools like Nmap, Wireshark, Metasploit.",
+      "states": {
+        "loading": "Grid skeleton loading.",
+        "empty": "Search yielded zero results. Suggest checking syntax.",
+        "error": "Failed to load encyclopedia."
+      },
+      "layout": "Sticky top search bar. 2-column grid view of tools showing an icon/logo, tool name, and category chip. Detail page opens on tap showing syntax, parameters, and AI documentation."
+    },
+    {
+      "name": "Academy",
+      "purpose": "Interactive cyber defense and penetration testing labs with multiple difficulty levels.",
+      "states": {
+        "loading": "Circular tactical loader.",
+        "empty": "No unlocked scenarios. 'Complete basic training to unlock'.",
+        "error": "Failed to load scenarios."
+      },
+      "layout": "Hero card at the top (abstract server room photo) with 'Current Lab' text. Followed by a vertical list of scenario cards, each featuring difficulty chips (Easy/Med/Hard) and an XP reward counter."
+    },
+    {
+      "name": "Settings",
+      "purpose": "App configurations including Gemini API key setup, theming, and database management.",
+      "states": {
+        "loading": "Spinner.",
+        "empty": "N/A.",
+        "error": "N/A."
+      },
+      "layout": "Single column list of settings rows. Each row has a brandTertiary-tinted icon container on the left, title, and a control (chevron, switch, input) on the right. Section dividers to separate AI, Data, and UI preferences."
+    }
+  ],
+  "images": {
+    "hero_academy": {
+      "url": "https://images.unsplash.com/photo-1642345843526-6279c8880a49?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Nzd8MHwxfHNlYXJjaHwxfHxjeWJlcnB1bmslMjBzZXJ2ZXIlMjByb29tJTIwZGFya3xlbnwwfHx8fDE3ODM3NDA2Nzh8MA&ixlib=rb-4.1.0&q=85",
+      "dark": "https://images.unsplash.com/photo-1642345843526-6279c8880a49?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Nzd8MHwxfHNlYXJjaHwxfHxjeWJlcnB1bmslMjBzZXJ2ZXIlMjByb29tJTIwZGFya3xlbnwwfHx8fDE3ODM3NDA2Nzh8MA&ixlib=rb-4.1.0&q=85",
+      "alt": "Cyberpunk dark server room with glowing lights"
+    },
+    "home_dashboard_bg": {
+      "url": "https://images.unsplash.com/photo-1708778002477-75611274f23d?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1Nzl8MHwxfHNlYXJjaHwzfHxhYnN0cmFjdCUyMGRhcmslMjB0ZWNoJTIwZ3JpZHxlbnwwfHx8fDE3ODM3NDA2Nzl8MA&ixlib=rb-4.1.0&q=85",
+      "dark": "https://images.unsplash.com/photo-1708778002477-75611274f23d?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1Nzl8MHwxfHNlYXJjaHwzfHxhYnN0cmFjdCUyMGRhcmslMjB0ZWNoJTIwZ3JpZHxlbnwwfHx8fDE3ODM3NDA2Nzl8MA&ixlib=rb-4.1.0&q=85",
+      "alt": "Abstract dark tech grid"
+    },
+    "terminal_code_empty": {
+      "url": "https://images.unsplash.com/photo-1608742213509-815b97c30b36?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NjZ8MHwxfHNlYXJjaHwxfHxoYWNrZXIlMjBjb2RlJTIwdGVybWluYWwlMjBzY3JlZW58ZW58MHx8fHwxNzgzNzQwNjc4fDA&ixlib=rb-4.1.0&q=85",
+      "dark": "https://images.unsplash.com/photo-1608742213509-815b97c30b36?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NjZ8MHwxfHNlYXJjaHwxfHxoYWNrZXIlMjBjb2RlJTIwdGVybWluYWwlMjBzY3JlZW58ZW58MHx8fHwxNzgzNzQwNjc4fDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Hacker code terminal screen with green text"
+    }
+  },
+  "instructions_to_main_agent": [
+    "Apply Personality 7 (Dark-First Utility DARK) rigorously. Use tight spacing and visible grid structures. No glassmorphism; use solid colors and borders for separation.",
+    "Use Rajdhani for all section headers and numeric displays (XP, stats, scores) to give a cyberpunk/technical feel.",
+    "Use Space Mono (or a similar monospace font) exclusively for code blocks, terminal outputs, and command references. Maintain strict terminal aesthetic (green-on-black or white-on-black) for these blocks.",
+    "Use IBM Plex Sans for general body copy to ensure high legibility over dark backgrounds.",
+    "In the Tool Encyclopedia and Library, provide code snippets wrapped in a container that has a distinct background (surfaceTertiary) and a sticky 'Copy' icon button on the top right of the container.",
+    "Implement the 'filter chip row' as a single-line horizontal scroller with sticky positioning when scrolling the list below it.",
+    "Ensure 'brandSecondary' (Neon Lime) is used strategically for XP progress bars and success/achievement milestones, desaturated slightly so it doesn't vibrate against the dark grey surface.",
+    "Use Phosphor icons heavily. In Settings, place the left icon in a 'brandTertiary' tinted rounded square container. Do not leave bare icons.",
+    "Remember the 'Text on image' rule: Any background images (like the hero card in Academy) must use the vertical gradient scrim (transparent to surfaceInverse) to guarantee text contrast."
+  ]
+}
