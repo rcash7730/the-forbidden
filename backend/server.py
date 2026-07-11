@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException, Body
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -6,53 +6,355 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field
-from typing import List
+from typing import List, Optional, Dict, Any
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 
+from seed_data import TOOLS_SEED, LIBRARY_SEED, COMMANDS_SEED, SCENARIOS_SEED
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# MongoDB connection
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
 app = FastAPI()
-
-# Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logger = logging.getLogger(__name__)
 
-# Define Models
-class StatusCheck(BaseModel):
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=datetime.utcnow)
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+# -------- Models --------
+class GenerateRequest(BaseModel):
+    api_key: str
+    prompt: str
+    content_type: str = "lesson"  # lesson | quiz | scenario | tool_doc
+    model: Optional[str] = None
 
-# Add your routes to the router instead of directly to app
+
+class GenerateResponse(BaseModel):
+    id: str
+    content: str
+    model: str
+    content_type: str
+    created_at: str
+
+
+class ProgressUpdate(BaseModel):
+    scenario_slug: str
+    completed: bool = True
+    xp_earned: int = 0
+
+
+class UserProgress(BaseModel):
+    user_id: str = "default"
+    total_xp: int = 0
+    level: int = 1
+    completed_scenarios: List[str] = []
+    achievements: List[Dict[str, Any]] = []
+    updated_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+
+def _clean(doc: dict) -> dict:
+    doc.pop("_id", None)
+    return doc
+
+
+# -------- Helpers --------
+def choose_model(content_type: str) -> str:
+    return "gemini-2.5-pro" if content_type in {"lesson", "scenario"} else "gemini-2.5-flash"
+
+
+def build_prompt(req: GenerateRequest) -> str:
+    base = f"You are an elite cybersecurity trainer for ethical hackers. Generate a {req.content_type}.\n"
+    if req.content_type == "lesson":
+        base += "Include a clear explanation, 2-3 real examples, best practices, and a summary. Use markdown.\n"
+    elif req.content_type == "quiz":
+        base += ("Generate 5 multiple-choice questions in JSON. Each question object: "
+                 "{question, options (array of 4), correct_option (0-3), explanation}. "
+                 "Return ONLY the JSON array.\n")
+    elif req.content_type == "scenario":
+        base += ("Generate an interactive 5-step penetration testing lab. Include: title, objective, "
+                 "difficulty (Easy/Medium/Hard), estimated_xp, steps (array with numbered actions), "
+                 "success_criteria. Return well-formatted markdown.\n")
+    elif req.content_type == "tool_doc":
+        base += "Include: overview, install command, 4-6 key commands with explanations, common pitfalls. Markdown.\n"
+    base += f"\nUser prompt: {req.prompt}\n"
+    base += "\nRemind the reader that any hands-on testing must be on systems they own or have written authorization to test."
+    return base
+
+
+# -------- Routes --------
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "CyberDeck API online", "version": "1.0"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.dict()
-    status_obj = StatusCheck(**status_dict)
-    _ = await db.status_checks.insert_one(status_obj.dict())
-    return status_obj
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    status_checks = await db.status_checks.find().to_list(1000)
-    return [StatusCheck(**status_check) for status_check in status_checks]
+@api_router.post("/seed")
+async def seed_content():
+    """Idempotent seeding of tools, library, commands, scenarios."""
+    counts = {}
 
-# Include the router in the main app
+    # Tools
+    for t in TOOLS_SEED:
+        await db.tools.update_one({"slug": t["slug"]}, {"$set": t}, upsert=True)
+    counts["tools"] = await db.tools.count_documents({})
+
+    for a in LIBRARY_SEED:
+        await db.library.update_one({"slug": a["slug"]}, {"$set": a}, upsert=True)
+    counts["library"] = await db.library.count_documents({})
+
+    for c in COMMANDS_SEED:
+        await db.commands.update_one({"cmd": c["cmd"]}, {"$set": c}, upsert=True)
+    counts["commands"] = await db.commands.count_documents({})
+
+    for s in SCENARIOS_SEED:
+        await db.scenarios.update_one({"slug": s["slug"]}, {"$set": s}, upsert=True)
+    counts["scenarios"] = await db.scenarios.count_documents({})
+
+    # Init default progress
+    existing = await db.progress.find_one({"user_id": "default"})
+    if not existing:
+        await db.progress.insert_one(UserProgress().model_dump())
+
+    return {"ok": True, "counts": counts}
+
+
+@api_router.get("/tools")
+async def list_tools(q: Optional[str] = None, category: Optional[str] = None):
+    query: Dict[str, Any] = {}
+    if category and category != "All":
+        query["category"] = category
+    if q:
+        query["$or"] = [
+            {"name": {"$regex": q, "$options": "i"}},
+            {"tagline": {"$regex": q, "$options": "i"}},
+            {"description": {"$regex": q, "$options": "i"}},
+        ]
+    docs = await db.tools.find(query, {"_id": 0}).to_list(500)
+    return docs
+
+
+@api_router.get("/tools/{slug}")
+async def get_tool(slug: str):
+    doc = await db.tools.find_one({"slug": slug}, {"_id": 0})
+    if not doc:
+        raise HTTPException(404, "Tool not found")
+    return doc
+
+
+@api_router.get("/library")
+async def list_library(category: Optional[str] = None):
+    query: Dict[str, Any] = {}
+    if category and category != "All":
+        query["category"] = category
+    docs = await db.library.find(query, {"_id": 0}).to_list(500)
+    return docs
+
+
+@api_router.get("/library/{slug}")
+async def get_article(slug: str):
+    doc = await db.library.find_one({"slug": slug}, {"_id": 0})
+    if not doc:
+        raise HTTPException(404, "Article not found")
+    return doc
+
+
+@api_router.get("/commands")
+async def list_commands(q: Optional[str] = None, category: Optional[str] = None):
+    query: Dict[str, Any] = {}
+    if category and category != "All":
+        query["category"] = category
+    if q:
+        query["$or"] = [
+            {"cmd": {"$regex": q, "$options": "i"}},
+            {"desc": {"$regex": q, "$options": "i"}},
+        ]
+    docs = await db.commands.find(query, {"_id": 0}).to_list(1000)
+    return docs
+
+
+@api_router.get("/scenarios")
+async def list_scenarios(difficulty: Optional[str] = None):
+    query: Dict[str, Any] = {}
+    if difficulty and difficulty != "All":
+        query["difficulty"] = difficulty
+    docs = await db.scenarios.find(query, {"_id": 0}).to_list(500)
+    return docs
+
+
+@api_router.get("/scenarios/{slug}")
+async def get_scenario(slug: str):
+    doc = await db.scenarios.find_one({"slug": slug}, {"_id": 0})
+    if not doc:
+        raise HTTPException(404, "Scenario not found")
+    return doc
+
+
+@api_router.get("/progress")
+async def get_progress():
+    doc = await db.progress.find_one({"user_id": "default"}, {"_id": 0})
+    if not doc:
+        doc = UserProgress().model_dump()
+        await db.progress.insert_one(doc)
+    return doc
+
+
+@api_router.post("/progress")
+async def update_progress(update: ProgressUpdate):
+    doc = await db.progress.find_one({"user_id": "default"}, {"_id": 0})
+    if not doc:
+        doc = UserProgress().model_dump()
+
+    completed = set(doc.get("completed_scenarios", []))
+    total_xp = doc.get("total_xp", 0)
+
+    if update.completed and update.scenario_slug not in completed:
+        completed.add(update.scenario_slug)
+        total_xp += update.xp_earned
+
+    level = 1 + (total_xp // 500)
+
+    achievements = doc.get("achievements", [])
+    ach_keys = {a.get("key") for a in achievements}
+    milestones = [
+        ("first_blood", "First Blood", 1),
+        ("script_kiddie", "Script Kiddie", 3),
+        ("l33t_hax0r", "l33t hax0r", 6),
+    ]
+    for key, name, need in milestones:
+        if len(completed) >= need and key not in ach_keys:
+            achievements.append({"key": key, "name": name, "unlocked_at": datetime.now(timezone.utc).isoformat()})
+
+    new_doc = {
+        "user_id": "default",
+        "total_xp": total_xp,
+        "level": level,
+        "completed_scenarios": list(completed),
+        "achievements": achievements,
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.progress.update_one({"user_id": "default"}, {"$set": new_doc}, upsert=True)
+    return new_doc
+
+
+@api_router.post("/progress/reset")
+async def reset_progress():
+    fresh = UserProgress().model_dump()
+    await db.progress.update_one({"user_id": "default"}, {"$set": fresh}, upsert=True)
+    return fresh
+
+
+@api_router.get("/stats")
+async def get_stats():
+    tools_ct = await db.tools.count_documents({})
+    lib_ct = await db.library.count_documents({})
+    cmd_ct = await db.commands.count_documents({})
+    scen_ct = await db.scenarios.count_documents({})
+    prog = await db.progress.find_one({"user_id": "default"}, {"_id": 0}) or UserProgress().model_dump()
+    ai_ct = await db.ai_generated.count_documents({})
+    return {
+        "tools": tools_ct,
+        "library": lib_ct,
+        "commands": cmd_ct,
+        "scenarios": scen_ct,
+        "ai_generated": ai_ct,
+        "progress": prog,
+    }
+
+
+# -------- Gemini BYOK --------
+@api_router.post("/generate", response_model=GenerateResponse)
+async def generate_content(req: GenerateRequest):
+    if not req.api_key or len(req.api_key) < 10:
+        raise HTTPException(400, "A valid Gemini API key is required. Add it in Settings.")
+
+    try:
+        from google import genai as genai_sdk
+        gclient = genai_sdk.Client(api_key=req.api_key)
+        model_name = req.model or choose_model(req.content_type)
+        full_prompt = build_prompt(req)
+
+        response = gclient.models.generate_content(model=model_name, contents=full_prompt)
+        text = getattr(response, "text", None) or ""
+        if not text:
+            # try candidates fallback
+            try:
+                text = response.candidates[0].content.parts[0].text
+            except Exception:
+                text = str(response)
+
+        gid = str(uuid.uuid4())
+        doc = {
+            "id": gid,
+            "content": text,
+            "model": model_name,
+            "content_type": req.content_type,
+            "prompt": req.prompt,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        await db.ai_generated.insert_one(doc.copy())
+        return GenerateResponse(
+            id=gid, content=text, model=model_name,
+            content_type=req.content_type, created_at=doc["created_at"],
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        msg = str(e)
+        logger.exception("Gemini generation failed")
+        if "API key" in msg or "PERMISSION" in msg or "401" in msg or "403" in msg:
+            raise HTTPException(400, "Gemini rejected the API key. Verify it in Settings.")
+        raise HTTPException(500, f"Generation failed: {msg[:200]}")
+
+
+@api_router.get("/ai/history")
+async def ai_history():
+    docs = await db.ai_generated.find({}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return docs
+
+
+@api_router.delete("/ai/history/{gid}")
+async def delete_ai(gid: str):
+    await db.ai_generated.delete_one({"id": gid})
+    return {"ok": True}
+
+
+# -------- Backup / Restore --------
+@api_router.get("/backup")
+async def backup():
+    payload = {
+        "version": 1,
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "tools": await db.tools.find({}, {"_id": 0}).to_list(10000),
+        "library": await db.library.find({}, {"_id": 0}).to_list(10000),
+        "commands": await db.commands.find({}, {"_id": 0}).to_list(10000),
+        "scenarios": await db.scenarios.find({}, {"_id": 0}).to_list(10000),
+        "progress": await db.progress.find_one({"user_id": "default"}, {"_id": 0}),
+        "ai_generated": await db.ai_generated.find({}, {"_id": 0}).to_list(10000),
+    }
+    return payload
+
+
+@api_router.post("/restore")
+async def restore(payload: Dict[str, Any] = Body(...)):
+    counts = {}
+    for key in ["tools", "library", "commands", "scenarios", "ai_generated"]:
+        items = payload.get(key, [])
+        if items:
+            await db[key].delete_many({})
+            await db[key].insert_many([dict(it) for it in items])
+            counts[key] = len(items)
+    if payload.get("progress"):
+        p = payload["progress"]
+        p["user_id"] = "default"
+        await db.progress.update_one({"user_id": "default"}, {"$set": p}, upsert=True)
+        counts["progress"] = 1
+    return {"ok": True, "restored": counts}
+
+
 app.include_router(api_router)
 
 app.add_middleware(
@@ -63,12 +365,28 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
+
+@app.on_event("startup")
+async def startup_seed():
+    try:
+        if await db.tools.count_documents({}) == 0:
+            for t in TOOLS_SEED:
+                await db.tools.update_one({"slug": t["slug"]}, {"$set": t}, upsert=True)
+        if await db.library.count_documents({}) == 0:
+            for a in LIBRARY_SEED:
+                await db.library.update_one({"slug": a["slug"]}, {"$set": a}, upsert=True)
+        if await db.commands.count_documents({}) == 0:
+            for c in COMMANDS_SEED:
+                await db.commands.update_one({"cmd": c["cmd"]}, {"$set": c}, upsert=True)
+        if await db.scenarios.count_documents({}) == 0:
+            for s in SCENARIOS_SEED:
+                await db.scenarios.update_one({"slug": s["slug"]}, {"$set": s}, upsert=True)
+        if not await db.progress.find_one({"user_id": "default"}):
+            await db.progress.insert_one(UserProgress().model_dump())
+        logger.info("CyberDeck seed complete")
+    except Exception as e:
+        logger.error(f"Startup seed failed: {e}")
+
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
