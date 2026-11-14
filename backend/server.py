@@ -11,6 +11,13 @@ import uuid
 from datetime import datetime, timezone
 
 from seed_data import TOOLS_SEED, LIBRARY_SEED, COMMANDS_SEED, SCENARIOS_SEED
+from lineage_content import LINEAGE_ARTICLES
+
+# Merge the in-depth LineageOS series into the Library content
+_existing_slugs = {a["slug"] for a in LIBRARY_SEED}
+for _art in LINEAGE_ARTICLES:
+    if _art["slug"] not in _existing_slugs:
+        LIBRARY_SEED.append(_art)
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
