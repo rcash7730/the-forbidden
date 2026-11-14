@@ -8,7 +8,7 @@ import { theme, spacing, radius } from "@/src/theme";
 import { ChipRow } from "@/src/ChipRow";
 import { api } from "@/src/api";
 
-const CATEGORIES = ["All", "LineageOS", "Methodology", "Linux", "Networking", "Python", "Android", "GitHub"];
+const CATEGORIES = ["All", "Ethical Hacking", "LineageOS", "Methodology", "Linux", "Networking", "Python", "Android", "GitHub"];
 
 export default function LibraryScreen() {
   const router = useRouter();

@@ -12,12 +12,14 @@ from datetime import datetime, timezone
 
 from seed_data import TOOLS_SEED, LIBRARY_SEED, COMMANDS_SEED, SCENARIOS_SEED
 from lineage_content import LINEAGE_ARTICLES
+from manual_ethical_hacking import ETHICAL_HACKING_MANUAL
 
-# Merge the in-depth LineageOS series into the Library content
+# Merge the in-depth manuals/series into the Library content
 _existing_slugs = {a["slug"] for a in LIBRARY_SEED}
-for _art in LINEAGE_ARTICLES:
+for _art in LINEAGE_ARTICLES + ETHICAL_HACKING_MANUAL:
     if _art["slug"] not in _existing_slugs:
         LIBRARY_SEED.append(_art)
+        _existing_slugs.add(_art["slug"])
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
