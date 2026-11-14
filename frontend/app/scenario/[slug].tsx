@@ -11,6 +11,26 @@ import { useProgress } from "@/src/progress";
 
 const diffColor = (d: string) => d === "Easy" ? theme.success : d === "Medium" ? theme.warning : theme.error;
 
+function HintRow({ index, hint }: { index: number; hint: string }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <Pressable style={hintStyles.row} onPress={() => setShown(!shown)} testID={`hint-${index}`}>
+      <Ionicons name={shown ? "bulb" : "bulb-outline"} size={16} color={shown ? theme.warning : theme.textDim} />
+      {shown ? (
+        <Text style={hintStyles.text}>{hint}</Text>
+      ) : (
+        <Text style={hintStyles.tap}>Tap to reveal hint {index + 1}</Text>
+      )}
+    </Pressable>
+  );
+}
+
+const hintStyles = StyleSheet.create({
+  row: { flexDirection: "row", gap: spacing.sm, alignItems: "flex-start", backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 1, borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.sm },
+  text: { color: theme.text, fontSize: 13, flex: 1, lineHeight: 19 },
+  tap: { color: theme.textDim, fontSize: 12, flex: 1, fontStyle: "italic" },
+});
+
 export default function ScenarioDetailScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const router = useRouter();
@@ -53,6 +73,9 @@ export default function ScenarioDetailScreen() {
             <Ionicons name="time-outline" size={12} color={theme.textDim} />
             <Text style={[styles.xpText, { color: theme.textDim }]}>{s.duration}</Text>
           </View>
+          {s.category ? (
+            <View style={styles.catPill}><Text style={styles.catPillText}>{s.category.toUpperCase()}</Text></View>
+          ) : null}
         </View>
         <Text style={styles.title}>{s.title}</Text>
 
@@ -72,6 +95,15 @@ export default function ScenarioDetailScreen() {
           <Ionicons name="flag" size={14} color={theme.brand} />
           <Text style={styles.successText}>{s.success_criteria}</Text>
         </View>
+
+        {s.hints?.length ? (
+          <>
+            <Text style={styles.section}>HINTS</Text>
+            {s.hints.map((h: string, i: number) => (
+              <HintRow key={i} index={i} hint={h} />
+            ))}
+          </>
+        ) : null}
 
         <Pressable
           style={[styles.completeBtn, done && styles.completeDone]}
@@ -100,9 +132,11 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.bg },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderBottomColor: theme.border, borderBottomWidth: 1 },
   headerTitle: { color: theme.brand, fontSize: 11, fontWeight: "800", letterSpacing: 2 },
-  metaRow: { flexDirection: "row", gap: spacing.sm, marginBottom: spacing.md },
+  metaRow: { flexDirection: "row", gap: spacing.sm, marginBottom: spacing.md, flexWrap: "wrap" },
   diffPill: { borderWidth: 1, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.sm },
   diffText: { fontSize: 10, fontWeight: "800", letterSpacing: 1 },
+  catPill: { backgroundColor: theme.surface3, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.sm, justifyContent: "center" },
+  catPillText: { color: theme.textDim, fontSize: 9, fontWeight: "800", letterSpacing: 1 },
   xpTag: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: theme.brandTint, paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.sm },
   xpText: { color: theme.brand, fontSize: 11, fontWeight: "800" },
   title: { color: theme.text, fontSize: 24, fontWeight: "900" },

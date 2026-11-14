@@ -18,3 +18,10 @@ A comprehensive ethical hacking / cybersecurity learning platform for mobile (Ex
 
 ## Backend Endpoints (all /api prefixed)
 GET /, POST /seed, GET /stats, GET /tools, GET /tools/{slug}, GET /library, GET /library/{slug}, GET /commands, GET /scenarios, GET /scenarios/{slug}, GET /progress, POST /progress, POST /progress/reset, POST /generate, GET /ai/history, DELETE /ai/history/{id}, GET /backup, POST /restore
+
+## Update — 2026-11 (4 feature additions)
+- **Interactive Quizzes:** AI quiz generation returns JSON; rendered as tap-to-answer with per-question correct/wrong feedback + explanation. Score screen awards XP (20 per correct) via POST /api/progress/award. Component: src/QuizView.tsx.
+- **Save AI Labs:** AI scenario generation returns structured JSON; previewed in ai-generate with a "Save to Academy" button → POST /api/scenarios/save (slug ai-<hex>, ai_generated=true). Appears in Academy with an AI badge. DELETE /api/scenarios/{slug} removes AI labs.
+- **Lab Categories:** scenarios now have a `category` field (Recon/Web/Network/Windows/Cloud/Wireless/Password/Social/Linux/Reporting). Academy has a TOPIC chip row above DIFFICULTY; GET /api/scenarios supports ?category=. Category badge on cards + detail.
+- **Hints System:** scenarios have a `hints` array (2 per built-in lab). Scenario detail shows tap-to-reveal HintRow components.
+- New backend endpoints: POST /api/progress/award, POST /api/scenarios/save, DELETE /api/scenarios/{slug}. 26 built-in labs all enriched with category + hints via LAB_META in seed_data.py.

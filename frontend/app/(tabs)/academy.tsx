@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { View, Text, StyleSheet, ScrollView, Pressable, ActivityIndicator, ImageBackground } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useRouter, useFocusEffect } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 
 import { theme, spacing, radius } from "@/src/theme";
@@ -11,6 +11,7 @@ import { api } from "@/src/api";
 import { useProgress } from "@/src/progress";
 
 const DIFFS = ["All", "Easy", "Medium", "Hard"];
+const CATS = ["All", "Recon", "Web", "Network", "Windows", "Cloud", "Wireless", "Password", "Social", "Linux", "Reporting"];
 const HERO_IMG = "https://images.unsplash.com/photo-1642345843526-6279c8880a49?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Nzd8MHwxfHNlYXJjaHwxfHxjeWJlcnB1bmslMjBzZXJ2ZXIlMjByb29tJTIwZGFya3xlbnwwfHx8fDE3ODM3NDA2Nzh8MA&ixlib=rb-4.1.0&q=85";
 
 const diffColor = (d: string) => d === "Easy" ? theme.success : d === "Medium" ? theme.warning : theme.error;
@@ -19,19 +20,23 @@ export default function AcademyScreen() {
   const router = useRouter();
   const { progress } = useProgress();
   const [diff, setDiff] = useState("All");
+  const [cat, setCat] = useState("All");
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await api.scenarios(diff === "All" ? undefined : diff);
+      const data = await api.scenarios(diff === "All" ? undefined : diff, cat === "All" ? undefined : cat);
       setItems(data);
     } catch {}
     setLoading(false);
-  }, [diff]);
+  }, [diff, cat]);
 
   useEffect(() => { load(); }, [load]);
+
+  // refresh when returning to the screen (e.g. after saving an AI lab)
+  useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const completed = new Set(progress?.completed_scenarios ?? []);
 
@@ -46,6 +51,9 @@ export default function AcademyScreen() {
           </LinearGradient>
         </ImageBackground>
 
+        <Text style={styles.filterLabel}>TOPIC</Text>
+        <ChipRow options={CATS} value={cat} onChange={setCat} testIDPrefix="academy-cat" />
+        <Text style={styles.filterLabel}>DIFFICULTY</Text>
         <ChipRow options={DIFFS} value={diff} onChange={setDiff} testIDPrefix="academy-chip" />
 
         <View style={{ padding: spacing.lg, gap: spacing.md }}>
@@ -61,8 +69,19 @@ export default function AcademyScreen() {
                 testID={`scenario-card-${s.slug}`}
               >
                 <View style={styles.cardHeaderRow}>
-                  <View style={[styles.diffPill, { borderColor: diffColor(s.difficulty) }]}>
-                    <Text style={[styles.diffText, { color: diffColor(s.difficulty) }]}>{s.difficulty.toUpperCase()}</Text>
+                  <View style={{ flexDirection: "row", gap: 6 }}>
+                    <View style={[styles.diffPill, { borderColor: diffColor(s.difficulty) }]}>
+                      <Text style={[styles.diffText, { color: diffColor(s.difficulty) }]}>{s.difficulty.toUpperCase()}</Text>
+                    </View>
+                    {s.category ? (
+                      <View style={styles.catPill}><Text style={styles.catPillText}>{s.category.toUpperCase()}</Text></View>
+                    ) : null}
+                    {s.ai_generated ? (
+                      <View style={styles.aiPill}>
+                        <Ionicons name="sparkles" size={10} color={theme.info} />
+                        <Text style={styles.aiPillText}>AI</Text>
+                      </View>
+                    ) : null}
                   </View>
                   <View style={styles.xpTag}>
                     <Ionicons name="flash" size={12} color={theme.brand} />
@@ -101,6 +120,11 @@ const styles = StyleSheet.create({
   heroKicker: { color: theme.brand, fontFamily: "Courier New", fontSize: 11, letterSpacing: 1.5 },
   heroTitle: { color: theme.text, fontSize: 24, fontWeight: "900", marginTop: 4 },
   heroSub: { color: theme.textDim, fontSize: 12, marginTop: 4 },
+  filterLabel: { color: theme.textDim, fontSize: 9, fontWeight: "800", letterSpacing: 1.8, paddingHorizontal: spacing.lg, marginTop: spacing.md, marginBottom: 2 },
+  catPill: { backgroundColor: theme.surface3, paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.sm, justifyContent: "center" },
+  catPillText: { color: theme.textDim, fontSize: 9, fontWeight: "800", letterSpacing: 1 },
+  aiPill: { flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: "#06242A", paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.sm },
+  aiPillText: { color: theme.info, fontSize: 9, fontWeight: "800", letterSpacing: 1 },
   empty: { color: theme.textDim, fontFamily: "Courier New", textAlign: "center", marginTop: 40 },
   card: { backgroundColor: theme.surface, borderRadius: radius.md, borderColor: theme.border, borderWidth: 1, padding: spacing.lg, gap: spacing.sm },
   cardDone: { borderColor: theme.brandDim, borderLeftWidth: 3 },

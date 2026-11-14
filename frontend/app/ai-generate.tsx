@@ -6,13 +6,16 @@ import { useRouter } from "expo-router";
 
 import { theme, spacing, radius } from "@/src/theme";
 import { ChipRow } from "@/src/ChipRow";
-import { api, loadApiKey } from "@/src/api";
+import { api, loadApiKey, parseLooseJson } from "@/src/api";
 import { renderRich } from "./article/[slug]";
+import { QuizView } from "@/src/QuizView";
+import { useProgress } from "@/src/progress";
 
 const TYPES = ["lesson", "quiz", "scenario", "tool_doc"];
 
 export default function AIGenerateScreen() {
   const router = useRouter();
+  const { refresh } = useProgress();
   const [apiKey, setApiKey] = useState("");
   const [prompt, setPrompt] = useState("");
   const [ctype, setCtype] = useState("lesson");
@@ -20,6 +23,7 @@ export default function AIGenerateScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [history, setHistory] = useState<any[]>([]);
+  const [savedLab, setSavedLab] = useState(false);
 
   useEffect(() => {
     loadApiKey().then(setApiKey);
@@ -38,6 +42,7 @@ export default function AIGenerateScreen() {
     setBusy(true);
     setError("");
     setResult(null);
+    setSavedLab(false);
     try {
       const r = await api.generate(apiKey, prompt.trim(), ctype);
       setResult(r);
@@ -47,6 +52,33 @@ export default function AIGenerateScreen() {
       setError(e.message || "Generation failed");
     } finally {
       setBusy(false);
+    }
+  };
+
+  const onQuizFinish = async (correct: number) => {
+    try {
+      await api.awardXp(correct * 20);
+      await refresh();
+    } catch {}
+  };
+
+  const onSaveLab = async (lab: any) => {
+    try {
+      await api.saveScenario({
+        title: lab.title || "AI Lab",
+        objective: lab.objective || "",
+        difficulty: ["Easy", "Medium", "Hard"].includes(lab.difficulty) ? lab.difficulty : "Medium",
+        xp: Number(lab.estimated_xp) || 200,
+        duration: lab.duration || "30 min",
+        category: lab.category || "Web",
+        steps: Array.isArray(lab.steps) ? lab.steps.map(String) : [],
+        hints: Array.isArray(lab.hints) ? lab.hints.map(String) : [],
+        success_criteria: lab.success_criteria || "",
+      });
+      await refresh();
+      setSavedLab(true);
+    } catch (e: any) {
+      setError(e.message || "Save failed");
     }
   };
 
@@ -110,9 +142,7 @@ export default function AIGenerateScreen() {
           {result ? (
             <View style={styles.resultBox} testID="ai-result">
               <Text style={styles.resultHead}>{result.model.toUpperCase()} · {result.content_type.toUpperCase()}</Text>
-              <View style={styles.resultBody}>
-                {renderRich(result.content)}
-              </View>
+              <ResultBody result={result} onQuizFinish={onQuizFinish} onSaveLab={onSaveLab} savedLab={savedLab} />
             </View>
           ) : null}
 
@@ -139,6 +169,54 @@ export default function AIGenerateScreen() {
   );
 }
 
+function ResultBody({ result, onQuizFinish, onSaveLab, savedLab }: any) {
+  if (result.content_type === "quiz") {
+    const parsed = parseLooseJson(result.content);
+    const questions = Array.isArray(parsed) ? parsed : parsed?.questions;
+    if (Array.isArray(questions) && questions.length && questions[0]?.options) {
+      return <QuizView questions={questions} onFinish={(c: number) => onQuizFinish(c)} />;
+    }
+    return <Text style={styles.rawText}>{result.content}</Text>;
+  }
+
+  if (result.content_type === "scenario") {
+    const lab = parseLooseJson(result.content);
+    if (lab && lab.title && Array.isArray(lab.steps)) {
+      return (
+        <View style={styles.labBox} testID="ai-lab-preview">
+          <Text style={styles.labTitle}>{lab.title}</Text>
+          <View style={styles.labMeta}>
+            {!!lab.difficulty && <View style={styles.labPill}><Text style={styles.labPillText}>{String(lab.difficulty).toUpperCase()}</Text></View>}
+            {!!lab.category && <View style={styles.labPill}><Text style={styles.labPillText}>{String(lab.category).toUpperCase()}</Text></View>}
+            {!!lab.estimated_xp && <View style={styles.labPill}><Text style={styles.labPillText}>{lab.estimated_xp} XP</Text></View>}
+          </View>
+          <Text style={styles.labLabel}>OBJECTIVE</Text>
+          <Text style={styles.labBody}>{lab.objective}</Text>
+          <Text style={styles.labLabel}>STEPS</Text>
+          {lab.steps.map((s: string, i: number) => (
+            <Text key={i} style={styles.labStep}>{i + 1}. {s}</Text>
+          ))}
+          <Pressable
+            style={[styles.saveBtn, savedLab && styles.saveBtnDone]}
+            onPress={() => onSaveLab(lab)}
+            disabled={savedLab}
+            testID="ai-save-lab"
+          >
+            <Ionicons name={savedLab ? "checkmark-circle" : "add-circle"} size={16} color={savedLab ? theme.success : theme.bg} />
+            <Text style={[styles.saveBtnText, { color: savedLab ? theme.success : theme.bg }]}>
+              {savedLab ? "SAVED TO ACADEMY" : "SAVE TO ACADEMY"}
+            </Text>
+          </Pressable>
+        </View>
+      );
+    }
+    return <Text style={styles.rawText}>{result.content}</Text>;
+  }
+
+  return <View style={styles.resultBody}>{renderRich(result.content)}</View>;
+}
+
+
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.bg },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderBottomColor: theme.border, borderBottomWidth: 1 },
@@ -154,6 +232,18 @@ const styles = StyleSheet.create({
   resultBox: { marginTop: spacing.lg, backgroundColor: theme.surface, borderColor: theme.brand, borderLeftWidth: 3, borderWidth: 1, borderRadius: radius.md, padding: spacing.md },
   resultHead: { color: theme.brand, fontSize: 10, fontWeight: "800", letterSpacing: 1.5, marginBottom: spacing.sm },
   resultBody: {},
+  labBox: { gap: 4 },
+  labTitle: { color: theme.text, fontSize: 18, fontWeight: "900", marginBottom: 4 },
+  labMeta: { flexDirection: "row", gap: spacing.sm, marginBottom: spacing.sm, flexWrap: "wrap" },
+  labPill: { backgroundColor: theme.surface3, paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.sm },
+  labPillText: { color: theme.brand, fontSize: 9, fontWeight: "800", letterSpacing: 1 },
+  labLabel: { color: theme.textDim, fontSize: 9, fontWeight: "800", letterSpacing: 1.5, marginTop: spacing.md, marginBottom: 4 },
+  labBody: { color: theme.text, fontSize: 13, lineHeight: 20 },
+  labStep: { color: theme.text, fontSize: 13, lineHeight: 20, marginBottom: 4 },
+  saveBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: radius.md, paddingVertical: spacing.md, marginTop: spacing.lg, backgroundColor: theme.brand },
+  saveBtnDone: { backgroundColor: theme.surface, borderColor: theme.success, borderWidth: 1 },
+  saveBtnText: { fontSize: 12, fontWeight: "900", letterSpacing: 1 },
+  rawText: { color: theme.textDim, fontFamily: "Courier New", fontSize: 11, lineHeight: 17 },
   histRow: { flexDirection: "row", gap: spacing.md, alignItems: "center", backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 1, borderRadius: radius.md, padding: spacing.md, marginBottom: spacing.sm },
   histType: { color: theme.brand, fontSize: 10, fontWeight: "800", letterSpacing: 1 },
   histPrompt: { color: theme.text, fontSize: 13, marginTop: 2 },

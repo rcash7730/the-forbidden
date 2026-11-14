@@ -72,13 +72,16 @@ def build_prompt(req: GenerateRequest) -> str:
     if req.content_type == "lesson":
         base += "Include a clear explanation, 2-3 real examples, best practices, and a summary. Use markdown.\n"
     elif req.content_type == "quiz":
-        base += ("Generate 5 multiple-choice questions in JSON. Each question object: "
-                 "{question, options (array of 4), correct_option (0-3), explanation}. "
-                 "Return ONLY the JSON array.\n")
+        base += ("Generate 5 multiple-choice questions as a JSON array. Each question object: "
+                 "{question, options (array of 4 strings), correct_option (integer 0-3), explanation (string)}. "
+                 "Return ONLY the JSON array, no markdown fences, no prose.\n")
     elif req.content_type == "scenario":
-        base += ("Generate an interactive 5-step penetration testing lab. Include: title, objective, "
-                 "difficulty (Easy/Medium/Hard), estimated_xp, steps (array with numbered actions), "
-                 "success_criteria. Return well-formatted markdown.\n")
+        base += ("Generate an interactive penetration testing lab as a SINGLE JSON object with EXACTLY these keys: "
+                 "title (string), objective (string), difficulty (one of Easy/Medium/Hard), "
+                 "estimated_xp (integer between 100 and 500), duration (string like '30 min'), "
+                 "category (one of Recon/Web/Network/Windows/Cloud/Wireless/Password/Social/Linux/Reporting), "
+                 "steps (array of 5 action strings), hints (array of 2 helpful hint strings), "
+                 "success_criteria (string). Return ONLY the JSON object, no markdown fences, no prose.\n")
     elif req.content_type == "tool_doc":
         base += "Include: overview, install command, 4-6 key commands with explanations, common pitfalls. Markdown.\n"
     base += f"\nUser prompt: {req.prompt}\n"
@@ -177,10 +180,12 @@ async def list_commands(q: Optional[str] = None, category: Optional[str] = None)
 
 
 @api_router.get("/scenarios")
-async def list_scenarios(difficulty: Optional[str] = None):
+async def list_scenarios(difficulty: Optional[str] = None, category: Optional[str] = None):
     query: Dict[str, Any] = {}
     if difficulty and difficulty != "All":
         query["difficulty"] = difficulty
+    if category and category != "All":
+        query["category"] = category
     docs = await db.scenarios.find(query, {"_id": 0}).to_list(500)
     return docs
 
@@ -245,6 +250,57 @@ async def reset_progress():
     fresh = UserProgress().model_dump()
     await db.progress.update_one({"user_id": "default"}, {"$set": fresh}, upsert=True)
     return fresh
+
+
+class AwardRequest(BaseModel):
+    xp: int = 0
+
+
+@api_router.post("/progress/award")
+async def award_xp(req: AwardRequest):
+    doc = await db.progress.find_one({"user_id": "default"}, {"_id": 0}) or UserProgress().model_dump()
+    total_xp = doc.get("total_xp", 0) + max(0, req.xp)
+    level = 1 + (total_xp // 500)
+    new_doc = {
+        "user_id": "default",
+        "total_xp": total_xp,
+        "level": level,
+        "completed_scenarios": doc.get("completed_scenarios", []),
+        "achievements": doc.get("achievements", []),
+        "updated_at": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.progress.update_one({"user_id": "default"}, {"$set": new_doc}, upsert=True)
+    return new_doc
+
+
+class SaveScenario(BaseModel):
+    title: str
+    objective: str
+    difficulty: str = "Medium"
+    xp: int = 200
+    duration: str = "30 min"
+    category: str = "Web"
+    steps: List[str] = []
+    hints: List[str] = []
+    success_criteria: str = ""
+
+
+@api_router.post("/scenarios/save")
+async def save_scenario(s: SaveScenario):
+    slug = f"ai-{uuid.uuid4().hex[:10]}"
+    doc = s.model_dump()
+    doc["slug"] = slug
+    doc["ai_generated"] = True
+    doc["created_at"] = datetime.now(timezone.utc).isoformat()
+    await db.scenarios.insert_one(doc.copy())
+    doc.pop("_id", None)
+    return doc
+
+
+@api_router.delete("/scenarios/{slug}")
+async def delete_scenario(slug: str):
+    await db.scenarios.delete_one({"slug": slug, "ai_generated": True})
+    return {"ok": True}
 
 
 @api_router.get("/stats")

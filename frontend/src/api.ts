@@ -67,12 +67,20 @@ export const api = {
     if (category) p.append("category", category);
     return req(`/commands?${p.toString()}`);
   },
-  scenarios: (difficulty?: string) => req(`/scenarios${difficulty ? `?difficulty=${difficulty}` : ""}`),
+  scenarios: (difficulty?: string, category?: string) => {
+    const p = new URLSearchParams();
+    if (difficulty) p.append("difficulty", difficulty);
+    if (category) p.append("category", category);
+    return req(`/scenarios?${p.toString()}`);
+  },
   scenario: (slug: string) => req(`/scenarios/${slug}`),
   progress: () => req("/progress"),
   completeScenario: (scenario_slug: string, xp_earned: number) =>
     req("/progress", { method: "POST", body: JSON.stringify({ scenario_slug, completed: true, xp_earned }) }),
   resetProgress: () => req("/progress/reset", { method: "POST" }),
+  awardXp: (xp: number) => req("/progress/award", { method: "POST", body: JSON.stringify({ xp }) }),
+  saveScenario: (scenario: any) => req("/scenarios/save", { method: "POST", body: JSON.stringify(scenario) }),
+  deleteScenario: (slug: string) => req(`/scenarios/${slug}`, { method: "DELETE" }),
   generate: (api_key: string, prompt: string, content_type: string) =>
     req("/generate", { method: "POST", body: JSON.stringify({ api_key, prompt, content_type }) }),
   aiHistory: () => req("/ai/history"),
@@ -80,3 +88,31 @@ export const api = {
   backup: () => req("/backup"),
   restore: (data: any) => req("/restore", { method: "POST", body: JSON.stringify(data) }),
 };
+
+/** Strip markdown fences and parse JSON that an LLM may have wrapped in prose. */
+export function parseLooseJson(text: string): any | null {
+  if (!text) return null;
+  let t = text.trim();
+  // remove ```json ... ``` fences
+  t = t.replace(/```(?:json)?/gi, "```");
+  const fence = t.split("```").filter((s) => s.trim().length > 0);
+  if (fence.length && (fence[0].trim().startsWith("{") || fence[0].trim().startsWith("["))) {
+    t = fence[0];
+  }
+  // grab first {...} or [...] block
+  const firstObj = t.indexOf("{");
+  const firstArr = t.indexOf("[");
+  let start = -1;
+  if (firstArr !== -1 && (firstArr < firstObj || firstObj === -1)) start = firstArr;
+  else start = firstObj;
+  if (start === -1) return null;
+  const open = t[start];
+  const close = open === "[" ? "]" : "}";
+  const end = t.lastIndexOf(close);
+  if (end === -1) return null;
+  try {
+    return JSON.parse(t.slice(start, end + 1));
+  } catch {
+    return null;
+  }
+}

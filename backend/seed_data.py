@@ -660,3 +660,39 @@ SCENARIOS_SEED = [
         "success_criteria": "Produced a report with summary, 3 scored findings, and fixes.",
     },
 ]
+
+# ---- Enrich scenarios with category + hints (for Lab Categories & Hints System) ----
+LAB_META = {
+    "recon-basics": ("Recon", ["Certificate transparency logs (crt.sh) reveal subdomains without scanning.", "theHarvester aggregates emails from many search engines at once."]),
+    "port-scan-triage": ("Network", ["--min-rate speeds up the full-port sweep dramatically.", "Prioritise old versions: SMBv1 and Apache 2.2 are classic wins."]),
+    "web-idor-hunt": ("Web", ["Numeric IDs that increment are the biggest IDOR tell.", "Always compare responses between two different user accounts."]),
+    "priv-esc-linux": ("Linux", ["linpeas highlights the juiciest findings in red/yellow.", "A writable /etc/passwd lets you add a root user directly."]),
+    "active-directory-kerberoast": ("Windows", ["Only accounts with an SPN set are kerberoastable.", "Hashcat mode 13100 is for Kerberos TGS-REP (etype 23)."]),
+    "wifi-wpa2-audit": ("Wireless", ["You must capture the full 4-way handshake before cracking.", "A short deauth forces a client to reconnect so you can catch it."]),
+    "osint-footprinting": ("Recon", ["Google dorks like filetype:pdf surface leaked documents fast.", "WHOIS privacy can be bypassed via historical records."]),
+    "subdomain-enum": ("Recon", ["Combine passive sources before active brute forcing.", "httpx quickly filters the live hosts from a huge list."]),
+    "directory-bruteforce": ("Web", ["403s often hide content reachable via path tricks.", "Always fuzz for backup extensions: .bak, .old, .zip."]),
+    "default-creds-hunt": ("Network", ["Check the vendor manual for the real factory defaults.", "Watch for lockout policies before trying many logins."]),
+    "xss-reflected": ("Web", ["Find where your input is echoed back unencoded first.", "Context (HTML, attribute, JS) decides which payload works."]),
+    "sql-injection-login": ("Web", ["A single quote that breaks the page confirms injection.", "sqlmap --forms auto-detects injectable login fields."]),
+    "file-upload-bypass": ("Web", ["Double extensions (shell.php.jpg) defeat naive filters.", "Spoofing the Content-Type header often fools MIME checks."]),
+    "command-injection": ("Web", ["A blind ; sleep 5 delay confirms execution with no output.", "Chain with | or ; depending on how input is used."]),
+    "jwt-tampering": ("Web", ["The alg:none trick works when the server trusts the header.", "Weak HMAC secrets crack fast with a wordlist."]),
+    "ssrf-cloud-metadata": ("Cloud", ["169.254.169.254 is the classic cloud metadata endpoint.", "IMDSv2 requires a token, which blocks basic SSRF."]),
+    "smb-enumeration": ("Network", ["-N tries a null session with no password.", "enum4linux-ng dumps shares, users, and policies at once."]),
+    "password-spraying": ("Password", ["One password across all users avoids lockouts.", "Seasonal patterns like Spring2026! are surprisingly common."]),
+    "hash-cracking-lab": ("Password", ["Identify the hash type before picking a hashcat mode.", "Rules like best64 massively expand a small wordlist."]),
+    "windows-privesc": ("Windows", ["winPEAS flags unquoted service paths automatically.", "AlwaysInstallElevated is an instant SYSTEM win if set."]),
+    "pivoting-tunneling": ("Network", ["chisel builds a reverse SOCKS proxy through one port.", "proxychains routes any CLI tool through your tunnel."]),
+    "log4shell-lab": ("Web", ["Any logged field (User-Agent) can carry the payload.", "The JNDI callback proves exploitation before any shell."]),
+    "api-bola": ("Web", ["Object IDs in the URL path are prime BOLA targets.", "Replay requests in Burp while swapping only the ID."]),
+    "docker-breakout": ("Cloud", ["A mounted docker.sock is game over for the host.", "--privileged containers expose host devices directly."]),
+    "phishing-simulation": ("Social", ["A believable pretext matters more than the clone quality.", "Track click-through and credential entry separately."]),
+    "report-writing": ("Reporting", ["Executives read only the summary — make it count.", "Every finding needs a concrete, prioritised fix."]),
+}
+
+for _s in SCENARIOS_SEED:
+    _cat, _hints = LAB_META.get(_s["slug"], ("Web", []))
+    _s.setdefault("category", _cat)
+    _s.setdefault("hints", _hints)
+    _s.setdefault("ai_generated", False)
