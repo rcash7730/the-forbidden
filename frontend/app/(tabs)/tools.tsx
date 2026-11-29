@@ -8,7 +8,7 @@ import { theme, spacing, radius } from "@/src/theme";
 import { ChipRow } from "@/src/ChipRow";
 import { api } from "@/src/api";
 
-const CATS = ["All", "Recon", "Exploitation", "Web App Testing", "Password Cracking", "Wireless", "Network Analysis"];
+const CATS = ["All", "Recon", "OSINT", "Scanning", "Web App Testing", "Exploitation", "C2", "Password Cracking", "Post-Exploitation", "Wireless", "Network Analysis", "Forensics", "Mobile", "Cloud"];
 
 export default function ToolsScreen() {
   const router = useRouter();

@@ -13,13 +13,26 @@ from datetime import datetime, timezone
 from seed_data import TOOLS_SEED, LIBRARY_SEED, COMMANDS_SEED, SCENARIOS_SEED
 from lineage_content import LINEAGE_ARTICLES
 from manual_ethical_hacking import ETHICAL_HACKING_MANUAL
+from manual_linux import LINUX_MANUAL
+from manual_networking import NETWORKING_MANUAL
+from manual_python import PYTHON_MANUAL
+from manual_hacking import HACKING_MANUAL
+from tools_top100 import TOP_TOOLS
 
 # Merge the in-depth manuals/series into the Library content
 _existing_slugs = {a["slug"] for a in LIBRARY_SEED}
-for _art in LINEAGE_ARTICLES + ETHICAL_HACKING_MANUAL:
+for _art in (LINEAGE_ARTICLES + ETHICAL_HACKING_MANUAL + LINUX_MANUAL
+             + NETWORKING_MANUAL + PYTHON_MANUAL + HACKING_MANUAL):
     if _art["slug"] not in _existing_slugs:
         LIBRARY_SEED.append(_art)
         _existing_slugs.add(_art["slug"])
+
+# Merge the top-100 tools into the Tool Encyclopedia
+_tool_slugs = {t["slug"] for t in TOOLS_SEED}
+for _tool in TOP_TOOLS:
+    if _tool["slug"] not in _tool_slugs:
+        TOOLS_SEED.append(_tool)
+        _tool_slugs.add(_tool["slug"])
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')

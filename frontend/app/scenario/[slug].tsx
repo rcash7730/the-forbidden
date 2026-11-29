@@ -7,6 +7,7 @@ import * as Haptics from "expo-haptics";
 
 import { theme, spacing, radius } from "@/src/theme";
 import { api } from "@/src/api";
+import { storage } from "@/src/utils/storage";
 import { useProgress } from "@/src/progress";
 
 const diffColor = (d: string) => d === "Easy" ? theme.success : d === "Medium" ? theme.warning : theme.error;
@@ -37,12 +38,37 @@ export default function ScenarioDetailScreen() {
   const { progress, completeScenario } = useProgress();
   const [s, setS] = useState<any>(null);
   const [busy, setBusy] = useState(false);
+  const [checked, setChecked] = useState<boolean[]>([]);
 
-  useEffect(() => { if (slug) api.scenario(slug).then(setS).catch(() => setS(null)); }, [slug]);
+  useEffect(() => {
+    if (!slug) return;
+    api.scenario(slug).then((data) => {
+      setS(data);
+      const n = data?.steps?.length ?? 0;
+      storage.getItem<boolean[]>(`lab-steps-${slug}`, []).then((saved) => {
+        const base = Array(n).fill(false);
+        if (Array.isArray(saved)) saved.slice(0, n).forEach((v: boolean, i: number) => (base[i] = !!v));
+        setChecked(base);
+      });
+    }).catch(() => setS(null));
+  }, [slug]);
 
   if (!s) return <SafeAreaView style={styles.safe}><ActivityIndicator color={theme.brand} style={{ marginTop: 40 }} /></SafeAreaView>;
 
   const done = progress?.completed_scenarios?.includes(s.slug);
+
+  const stepsTotal = s.steps?.length ?? 0;
+  const stepsDone = checked.filter(Boolean).length;
+  const allChecked = stepsTotal > 0 && stepsDone === stepsTotal;
+
+  const toggleStep = (i: number) => {
+    setChecked((prev) => {
+      const next = [...prev];
+      next[i] = !next[i];
+      storage.setItem(`lab-steps-${slug}`, next);
+      return next;
+    });
+  };
 
   const onComplete = async () => {
     if (done || busy) return;
@@ -83,11 +109,21 @@ export default function ScenarioDetailScreen() {
         <Text style={styles.body}>{s.objective}</Text>
 
         <Text style={styles.section}>STEPS</Text>
-        {s.steps?.map((step: string, i: number) => (
-          <View key={i} style={styles.stepRow}>
-            <View style={styles.stepNum}><Text style={styles.stepNumText}>{i + 1}</Text></View>
-            <Text style={styles.stepText}>{step}</Text>
+        <View style={styles.progressWrap}>
+          <View style={styles.progressBarBg}>
+            <View style={[styles.progressFill, { width: `${stepsTotal ? (stepsDone / stepsTotal) * 100 : 0}%` }]} />
           </View>
+          <Text style={styles.progressText}>{stepsDone}/{stepsTotal} done</Text>
+        </View>
+        {s.steps?.map((step: string, i: number) => (
+          <Pressable key={i} style={styles.stepRow} onPress={() => toggleStep(i)} testID={`lab-step-${i}`}>
+            <View style={[styles.stepCheck, checked[i] && styles.stepCheckOn]}>
+              {checked[i]
+                ? <Ionicons name="checkmark" size={16} color={theme.bg} />
+                : <Text style={styles.stepNumText}>{i + 1}</Text>}
+            </View>
+            <Text style={[styles.stepText, checked[i] && styles.stepTextDone]}>{step}</Text>
+          </Pressable>
         ))}
 
         <Text style={styles.section}>SUCCESS CRITERIA</Text>
@@ -106,9 +142,9 @@ export default function ScenarioDetailScreen() {
         ) : null}
 
         <Pressable
-          style={[styles.completeBtn, done && styles.completeDone]}
+          style={[styles.completeBtn, done && styles.completeDone, (!allChecked && !done) && styles.completeDim]}
           onPress={onComplete}
-          disabled={done || busy}
+          disabled={done || busy || !allChecked}
           testID="scenario-complete-btn"
         >
           {done ? (
@@ -116,10 +152,15 @@ export default function ScenarioDetailScreen() {
               <Ionicons name="checkmark-circle" size={18} color={theme.success} />
               <Text style={[styles.completeText, { color: theme.success }]}>COMPLETED · +{s.xp} XP</Text>
             </>
-          ) : (
+          ) : allChecked ? (
             <>
               <Ionicons name="checkmark-done" size={18} color={theme.bg} />
               <Text style={[styles.completeText, { color: theme.bg }]}>MARK COMPLETE · +{s.xp} XP</Text>
+            </>
+          ) : (
+            <>
+              <Ionicons name="lock-closed" size={16} color={theme.textDim} />
+              <Text style={[styles.completeText, { color: theme.textDim }]}>CHECK ALL STEPS TO FINISH</Text>
             </>
           )}
         </Pressable>
@@ -145,7 +186,15 @@ const styles = StyleSheet.create({
   stepRow: { flexDirection: "row", gap: spacing.md, marginBottom: spacing.md, alignItems: "flex-start" },
   stepNum: { width: 28, height: 28, borderRadius: 14, backgroundColor: theme.brandTint, borderColor: theme.brand, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   stepNumText: { color: theme.brand, fontWeight: "900", fontSize: 12 },
+  stepCheck: { width: 28, height: 28, borderRadius: 8, backgroundColor: theme.surface2, borderColor: theme.border, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  stepCheckOn: { backgroundColor: theme.brand, borderColor: theme.brand },
   stepText: { color: theme.text, flex: 1, fontSize: 13.5, lineHeight: 20 },
+  stepTextDone: { color: theme.textDim, textDecorationLine: "line-through" },
+  progressWrap: { marginBottom: spacing.md, gap: 6 },
+  progressBarBg: { height: 6, backgroundColor: theme.surface3, borderRadius: 3, overflow: "hidden" },
+  progressFill: { height: 6, backgroundColor: theme.brand },
+  progressText: { color: theme.textDim, fontSize: 11, fontFamily: "Courier New" },
+  completeDim: { backgroundColor: theme.surface, borderColor: theme.border, borderWidth: 1 },
   successBox: { flexDirection: "row", gap: spacing.sm, backgroundColor: theme.surface, borderColor: theme.brand, borderLeftWidth: 3, borderWidth: 1, borderRadius: radius.md, padding: spacing.md },
   successText: { color: theme.text, fontSize: 13, flex: 1, lineHeight: 20 },
   completeBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm, backgroundColor: theme.brand, borderRadius: radius.md, paddingVertical: spacing.md, marginTop: spacing.xl },
