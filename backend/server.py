@@ -17,12 +17,22 @@ from manual_linux import LINUX_MANUAL
 from manual_networking import NETWORKING_MANUAL
 from manual_python import PYTHON_MANUAL
 from manual_hacking import HACKING_MANUAL
+from manual_github import GITHUB_MANUAL
+from manual_termux import TERMUX_MANUAL
+from manual_termux_libs import TERMUX_LIBS_MANUAL
+from manual_rooted_pixel7 import ROOTED_PIXEL7_MANUAL
+from manual_cli import CLI_MANUAL
+from manual_lineage_advanced import LINEAGE_ADVANCED
+from manual_linux_advanced import LINUX_ADVANCED
 from tools_top100 import TOP_TOOLS
 
 # Merge the in-depth manuals/series into the Library content
 _existing_slugs = {a["slug"] for a in LIBRARY_SEED}
 for _art in (LINEAGE_ARTICLES + ETHICAL_HACKING_MANUAL + LINUX_MANUAL
-             + NETWORKING_MANUAL + PYTHON_MANUAL + HACKING_MANUAL):
+             + NETWORKING_MANUAL + PYTHON_MANUAL + HACKING_MANUAL
+             + GITHUB_MANUAL + TERMUX_MANUAL + TERMUX_LIBS_MANUAL
+             + ROOTED_PIXEL7_MANUAL + CLI_MANUAL + LINEAGE_ADVANCED
+             + LINUX_ADVANCED):
     if _art["slug"] not in _existing_slugs:
         LIBRARY_SEED.append(_art)
         _existing_slugs.add(_art["slug"])

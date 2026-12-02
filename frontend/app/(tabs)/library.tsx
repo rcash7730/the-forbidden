@@ -8,7 +8,7 @@ import { theme, spacing, radius } from "@/src/theme";
 import { ChipRow } from "@/src/ChipRow";
 import { api } from "@/src/api";
 
-const CATEGORIES = ["All", "Ethical Hacking", "Hacking", "LineageOS", "Methodology", "Linux", "Networking", "Python", "Android", "GitHub"];
+const CATEGORIES = ["All", "Ethical Hacking", "Hacking", "Command Line", "Termux", "Termux Libs", "Rooted Pixel 7", "LineageOS", "GitHub", "Linux", "Networking", "Python", "Methodology", "Android"];
 
 export default function LibraryScreen() {
   const router = useRouter();
