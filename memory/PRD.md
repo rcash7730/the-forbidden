@@ -1,6 +1,8 @@
-# CyberDeck — Cybersecurity Learning App
+# CyberDeck — Historical Hosted-Version PRD
 
-A comprehensive ethical hacking / cybersecurity learning platform for mobile (Expo React Native).
+> **Current implementation (December 2026):** The active app is a native Kotlin Android app. See [README.md](../README.md) for build and install instructions. Bundled educational content, progress, preferences, AI history, and backups are local. Only constrained Gemini lesson/quiz generation uses the network. The operational tool, command, and lab content and the hosted FastAPI/MongoDB service described below are historical and are not part of this safe local edition.
+
+The following describes the earlier hosted version for historical reference.
 
 ## Core Features
 - **Home Dashboard** — Animated cyber dashboard with live stats (tools, articles, commands, labs), operator level, XP progress bar, achievements, quick actions.

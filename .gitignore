@@ -75,6 +75,11 @@ agenthub/agents/youtube/db
 
 # Build caches
 .cache/
+.gradle/
+/local.properties
+/app/build/
+/build/
+*.iml
 
 memory/test_credentials.md
 

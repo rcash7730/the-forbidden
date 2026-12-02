@@ -39,21 +39,48 @@ export default function ScenarioDetailScreen() {
   const [s, setS] = useState<any>(null);
   const [busy, setBusy] = useState(false);
   const [checked, setChecked] = useState<boolean[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
-    if (!slug) return;
+    if (!slug) {
+      setLoading(false);
+      return;
+    }
+    let active = true;
     api.scenario(slug).then((data) => {
+      if (!active) return;
       setS(data);
       const n = data?.steps?.length ?? 0;
       storage.getItem<boolean[]>(`lab-steps-${slug}`, []).then((saved) => {
+        if (!active) return;
         const base = Array(n).fill(false);
         if (Array.isArray(saved)) saved.slice(0, n).forEach((v: boolean, i: number) => (base[i] = !!v));
         setChecked(base);
+      }).catch((error: unknown) => {
+        if (active) setLoadError(error instanceof Error ? error.message : "Saved lab progress could not be loaded.");
       });
-    }).catch(() => setS(null));
+    }).catch((error: unknown) => {
+      if (active) setLoadError(error instanceof Error ? error.message : "Lab could not be loaded.");
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
   }, [slug]);
 
-  if (!s) return <SafeAreaView style={styles.safe}><ActivityIndicator color={theme.brand} style={{ marginTop: 40 }} /></SafeAreaView>;
+  if (loading) return <SafeAreaView style={styles.safe}><ActivityIndicator color={theme.brand} style={{ marginTop: 40 }} /></SafeAreaView>;
+  if (!s) {
+    return (
+      <SafeAreaView style={styles.safe} edges={["top"]}>
+        <View style={styles.header}>
+          <Pressable onPress={() => router.back()}><Ionicons name="arrow-back" size={22} color={theme.brand} /></Pressable>
+          <Text style={styles.headerTitle}>ACADEMY</Text>
+          <View style={{ width: 22 }} />
+        </View>
+        <Text style={styles.body}>{loadError || "Interactive labs are not included in this safe local edition."}</Text>
+      </SafeAreaView>
+    );
+  }
 
   const done = progress?.completed_scenarios?.includes(s.slug);
 

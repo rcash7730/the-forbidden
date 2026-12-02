@@ -12,10 +12,30 @@ export default function ToolDetailScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const router = useRouter();
   const [tool, setTool] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
-  useEffect(() => { if (slug) api.tool(slug).then(setTool).catch(() => setTool(null)); }, [slug]);
+  useEffect(() => {
+    if (!slug) return;
+    api.tool(slug)
+      .then(setTool)
+      .catch((error: unknown) => setLoadError(error instanceof Error ? error.message : "Tool reference could not be loaded."))
+      .finally(() => setLoading(false));
+  }, [slug]);
 
-  if (!tool) return <SafeAreaView style={styles.safe}><ActivityIndicator color={theme.brand} style={{ marginTop: 40 }} /></SafeAreaView>;
+  if (loading) return <SafeAreaView style={styles.safe}><ActivityIndicator color={theme.brand} style={{ marginTop: 40 }} /></SafeAreaView>;
+  if (!tool) {
+    return (
+      <SafeAreaView style={styles.safe} edges={["top"]}>
+        <View style={styles.header}>
+          <Pressable onPress={() => router.back()}><Ionicons name="arrow-back" size={22} color={theme.brand} /></Pressable>
+          <Text style={styles.headerTitle}>LOCAL REFERENCE</Text>
+          <View style={{ width: 22 }} />
+        </View>
+        <Text style={styles.body}>{loadError || "Tool reference not found."}</Text>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>

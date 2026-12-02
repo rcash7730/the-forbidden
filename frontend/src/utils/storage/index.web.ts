@@ -1,5 +1,5 @@
 // Web storage (Metro picks index.ts on native).
-// Helpers never throw: reads return `fallback`, writes return `false`.
+// Missing keys return `fallback`; storage and JSON errors propagate to the caller.
 // Values supported: string | number | boolean | null (JSON-serialized on disk).
 // Usage: import { storage } from "@/src/utils/storage"; await storage.getItem(key, fallback);
 // No Keychain on web — secure* helpers reuse AsyncStorage (no expo-secure-store).
@@ -14,36 +14,21 @@ export class Storage extends StorageBase {
     key: string,
     fallback: Fallback,
   ): Promise<Fallback | null> {
-    try {
-      const raw = await AsyncStorage.getItem(key);
-      return this.retrieve(raw, fallback);
-    } catch (e) {
-      this.warn("getItem", key, e);
-      return fallback;
-    }
+    const raw = await AsyncStorage.getItem(key);
+    return this.retrieve(raw, fallback);
   }
 
   async setItem<Value extends StorageItemValue>(
     key: string,
     value: Value,
   ): Promise<boolean> {
-    try {
-      await AsyncStorage.setItem(key, JSON.stringify(value));
-      return true;
-    } catch (e) {
-      this.warn("setItem", key, e);
-      return false;
-    }
+    await AsyncStorage.setItem(key, JSON.stringify(value));
+    return true;
   }
 
   async removeItem(key: string): Promise<boolean> {
-    try {
-      await AsyncStorage.removeItem(key);
-      return true;
-    } catch (e) {
-      this.warn("removeItem", key, e);
-      return false;
-    }
+    await AsyncStorage.removeItem(key);
+    return true;
   }
 
   // Browsers have no Keychain — secure* helpers fall through to AsyncStorage.

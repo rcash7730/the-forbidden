@@ -8,7 +8,7 @@ import { theme, spacing, radius } from "@/src/theme";
 import { ChipRow } from "@/src/ChipRow";
 import { api } from "@/src/api";
 
-const CATS = ["All", "Recon", "OSINT", "Scanning", "Web App Testing", "Exploitation", "C2", "Password Cracking", "Post-Exploitation", "Wireless", "Network Analysis", "Forensics", "Mobile", "Cloud"];
+const CATS = ["All"];
 
 export default function ToolsScreen() {
   const router = useRouter();
@@ -22,8 +22,11 @@ export default function ToolsScreen() {
     try {
       const data = await api.tools(query || undefined, category === "All" ? undefined : category);
       setItems(data);
-    } catch {}
-    setLoading(false);
+    } catch (error: unknown) {
+      console.error("Local tool references could not be loaded.", error);
+    } finally {
+      setLoading(false);
+    }
   }, [query, category]);
 
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
@@ -56,7 +59,7 @@ export default function ToolsScreen() {
         <ActivityIndicator color={theme.brand} style={{ marginTop: 40 }} />
       ) : (
         <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: 40 }}>
-          {items.length === 0 && <Text style={styles.empty}>{"// no tools matched — try 'All'"}</Text>}
+          {items.length === 0 && <Text style={styles.empty}>{"// operational tool references are not included in this safe local edition"}</Text>}
           <View style={styles.grid}>
             {items.map((t) => (
               <Pressable

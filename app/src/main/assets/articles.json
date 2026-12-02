@@ -1,0 +1,23 @@
+[
+  {
+    "slug": "networking-fundamentals",
+    "category": "Networking",
+    "title": "Networking Fundamentals",
+    "summary": "A conceptual overview of how devices communicate across networks.",
+    "body": "**Layers and protocols**\n\nNetwork communication is commonly described in layers. The physical and link layers move data across a local medium; the network layer routes packets between networks; and the transport and application layers provide communication services to software.\n\n**Addressing and naming**\n\nIP addresses identify network interfaces for packet delivery. DNS maps human-readable names to network records, while routing determines how packets travel between networks.\n\n**Common application concepts**\n\nHTTP transfers web content. TLS protects many application connections with encryption and server identity checks. Email and file-sharing protocols have their own conventions and security considerations.\n\n**Safe practice**\n\nLearn these concepts with diagrams, documentation, or a network you own or have explicit permission to study. Prefer secure protocols, keep network software updated, and avoid sending sensitive information over untrusted connections."
+  },
+  {
+    "slug": "security-and-privacy-basics",
+    "category": "Security Basics",
+    "title": "Security and Privacy Basics",
+    "summary": "Practical habits for protecting your own accounts and devices.",
+    "body": "**Protect accounts**\n\nUse unique passwords, store them in a reputable password manager, and enable multi-factor authentication where available. Review account recovery options and sign-in notifications periodically.\n\n**Protect devices**\n\nInstall operating-system and application updates from trusted sources. Use a screen lock, review app permissions, and remove software you no longer use.\n\n**Protect information**\n\nKeep more than one backup of important files, and check that you can restore from a backup. Be cautious with unexpected links and attachments; confirm sensitive requests through a separate trusted channel.\n\n**Respond thoughtfully**\n\nIf you suspect an account or device is compromised, use the provider's official recovery process, change affected credentials from a trusted device, and contact the relevant support team."
+  },
+  {
+    "slug": "git-github-workflow",
+    "category": "Development",
+    "title": "Git & GitHub Survival Kit",
+    "summary": "A safe, repeatable workflow for tracking and reviewing software changes.",
+    "body": "**Keep work reviewable**\n\nUse version control to record changes in small, clearly described steps. Review the diff before saving a change, and use a separate branch when work needs review before merging.\n\n**Collaborate safely**\n\nPull requests make it easier to discuss changes, run checks, and keep a clear history. Verify the destination repository and branch before publishing work.\n\n**Protect secrets**\n\nDo not add passwords, private keys, or access tokens to source control. Use ignored local configuration files for development-only values, and rotate a credential if it is accidentally exposed."
+  }
+]

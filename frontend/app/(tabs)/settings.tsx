@@ -19,20 +19,44 @@ export default function SettingsScreen() {
   const [landscape, setLandscape] = useState(false);
   const [status, setStatus] = useState<string>("");
 
-  useEffect(() => { loadApiKey().then(setApiKey); }, []);
+  useEffect(() => {
+    let active = true;
+    Promise.all([loadApiKey(), api.settings()])
+      .then(([key, settings]) => {
+        if (!active) return;
+        setApiKey(key);
+        setLandscape(settings.landscape);
+      })
+      .catch((error: unknown) => {
+        if (active) setStatus(error instanceof Error ? error.message : "Local settings could not be loaded.");
+      });
+    return () => { active = false; };
+  }, []);
 
   const onSave = async () => {
-    await saveApiKey(apiKey);
-    try { await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch {}
-    setSaved(true);
-    setStatus("API key saved securely.");
-    setTimeout(() => setSaved(false), 1400);
+    try {
+      await saveApiKey(apiKey);
+      try {
+        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } catch (error: unknown) {
+        console.warn("Haptic feedback is unavailable.", error);
+      }
+      setSaved(true);
+      setStatus("Gemini API key saved securely on this device.");
+      setTimeout(() => setSaved(false), 1400);
+    } catch (error: unknown) {
+      setStatus(error instanceof Error ? error.message : "API key could not be saved.");
+    }
   };
 
   const onClear = async () => {
-    await clearApiKey();
-    setApiKey("");
-    setStatus("API key removed.");
+    try {
+      await clearApiKey();
+      setApiKey("");
+      setStatus("API key removed.");
+    } catch (error: unknown) {
+      setStatus(error instanceof Error ? error.message : "API key could not be removed.");
+    }
   };
 
   const onBackup = async () => {
@@ -41,12 +65,17 @@ export default function SettingsScreen() {
       const data = await api.backup();
       const json = JSON.stringify(data, null, 2);
       await Clipboard.setStringAsync(json);
-      setStatus(`Backup copied to clipboard (${(json.length / 1024).toFixed(1)} KB).`);
+      let message = `Backup copied to clipboard (${(json.length / 1024).toFixed(1)} KB).`;
       if (Platform.OS !== "web") {
-        try { await Share.share({ message: json }); } catch {}
+        try {
+          await Share.share({ message: json });
+        } catch (error: unknown) {
+          message += ` Android sharing failed: ${error instanceof Error ? error.message : "unavailable"}`;
+        }
       }
-    } catch (e: any) {
-      setStatus(`Backup failed: ${e.message}`);
+      setStatus(message);
+    } catch (error: unknown) {
+      setStatus(`Backup failed: ${error instanceof Error ? error.message : "Unable to export local data."}`);
     }
   };
 
@@ -54,27 +83,45 @@ export default function SettingsScreen() {
     setStatus("Reading clipboard...");
     try {
       const raw = await Clipboard.getStringAsync();
-      const data = JSON.parse(raw);
+      if (!raw.trim()) throw new Error("Clipboard is empty.");
+      const data: unknown = JSON.parse(raw);
       const res = await api.restore(data);
       await refresh();
+      const settings = await api.settings();
+      setLandscape(settings.landscape);
       setStatus(`Restored: ${JSON.stringify(res.restored)}`);
-    } catch (e: any) {
-      setStatus(`Restore failed: ${e.message}`);
+    } catch (error: unknown) {
+      setStatus(`Restore failed: ${error instanceof Error ? error.message : "Unable to restore local data."}`);
     }
   };
 
   const onResetProgress = async () => {
-    await reset();
-    setStatus("Progress reset. XP = 0.");
+    try {
+      await reset();
+      setStatus("Progress reset. XP = 0.");
+    } catch (error: unknown) {
+      setStatus(error instanceof Error ? error.message : "Progress could not be reset.");
+    }
   };
 
   const onReseed = async () => {
-    setStatus("Reseeding content...");
     try {
-      const r = await api.seed();
-      setStatus(`Seeded: ${JSON.stringify(r.counts)}`);
-    } catch (e: any) {
-      setStatus(`Seed failed: ${e.message}`);
+      const stats = await api.stats();
+      setStatus(`Bundled content is available offline: ${stats.library} articles.`);
+    } catch (error: unknown) {
+      setStatus(error instanceof Error ? error.message : "Bundled content could not be checked.");
+    }
+  };
+
+  const onLandscapeChange = async (value: boolean) => {
+    const previous = landscape;
+    setLandscape(value);
+    try {
+      const settings = await api.saveSettings({ landscape: value });
+      setLandscape(settings.landscape);
+    } catch (error: unknown) {
+      setLandscape(previous);
+      setStatus(error instanceof Error ? error.message : "Interface settings could not be saved.");
     }
   };
 
@@ -91,7 +138,7 @@ export default function SettingsScreen() {
             <View style={styles.iconBox}><Ionicons name="key" size={16} color={theme.brand} /></View>
             <View style={{ flex: 1 }}>
               <Text style={styles.rowTitle}>Gemini API Key</Text>
-              <Text style={styles.rowSub}>Bring your own key from aistudio.google.com</Text>
+              <Text style={styles.rowSub}>Optional Gemini key; stored securely and excluded from backups</Text>
             </View>
           </View>
 
@@ -143,11 +190,11 @@ export default function SettingsScreen() {
             <View style={styles.iconBox}><Ionicons name="phone-landscape" size={16} color={theme.brand} /></View>
             <View style={{ flex: 1 }}>
               <Text style={styles.rowTitle}>Landscape Mode</Text>
-              <Text style={styles.rowSub}>Allow horizontal orientation</Text>
+              <Text style={styles.rowSub}>Save this interface preference on-device</Text>
             </View>
             <Switch
               value={landscape}
-              onValueChange={setLandscape}
+              onValueChange={onLandscapeChange}
               trackColor={{ true: theme.brandDim, false: theme.surface3 }}
               thumbColor={landscape ? theme.brand : theme.textDim}
               testID="settings-landscape-toggle"
@@ -159,7 +206,7 @@ export default function SettingsScreen() {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>DATA</Text>
           <Pressable style={styles.row} onPress={onBackup} testID="settings-backup">
-            <View style={styles.iconBox}><Ionicons name="cloud-download" size={16} color={theme.brand} /></View>
+            <View style={styles.iconBox}><Ionicons name="download-outline" size={16} color={theme.brand} /></View>
             <View style={{ flex: 1 }}>
               <Text style={styles.rowTitle}>Backup / Export</Text>
               <Text style={styles.rowSub}>Copy full JSON to clipboard</Text>
@@ -167,7 +214,7 @@ export default function SettingsScreen() {
             <Ionicons name="chevron-forward" size={16} color={theme.textDim} />
           </Pressable>
           <Pressable style={styles.row} onPress={onRestore} testID="settings-restore">
-            <View style={styles.iconBox}><Ionicons name="cloud-upload" size={16} color={theme.brand} /></View>
+            <View style={styles.iconBox}><Ionicons name="push-outline" size={16} color={theme.brand} /></View>
             <View style={{ flex: 1 }}>
               <Text style={styles.rowTitle}>Restore / Import</Text>
               <Text style={styles.rowSub}>Paste backup JSON from clipboard</Text>
@@ -177,8 +224,8 @@ export default function SettingsScreen() {
           <Pressable style={styles.row} onPress={onReseed} testID="settings-reseed">
             <View style={styles.iconBox}><Ionicons name="refresh" size={16} color={theme.brand} /></View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.rowTitle}>Reseed Base Content</Text>
-              <Text style={styles.rowSub}>Restore built-in tools & articles</Text>
+              <Text style={styles.rowTitle}>Check Bundled Content</Text>
+              <Text style={styles.rowSub}>Built-in educational content works offline</Text>
             </View>
             <Ionicons name="chevron-forward" size={16} color={theme.textDim} />
           </Pressable>

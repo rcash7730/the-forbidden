@@ -9,7 +9,7 @@ import { ChipRow } from "@/src/ChipRow";
 import { CodeBlock } from "@/src/CodeBlock";
 import { api } from "@/src/api";
 
-const CATS = ["All", "Recon", "Linux", "Networking", "Password", "Web", "GitHub", "Android"];
+const CATS = ["All"];
 
 export default function CommandsScreen() {
   const router = useRouter();
@@ -23,8 +23,11 @@ export default function CommandsScreen() {
     try {
       const data = await api.commands(query || undefined, cat === "All" ? undefined : cat);
       setItems(data);
-    } catch {}
-    setLoading(false);
+    } catch (error: unknown) {
+      console.error("Local command references could not be loaded.", error);
+    } finally {
+      setLoading(false);
+    }
   }, [query, cat]);
 
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
@@ -41,7 +44,7 @@ export default function CommandsScreen() {
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder="Search: nmap, reverse shell, suid..."
+          placeholder="Search local command reference..."
           placeholderTextColor={theme.textDim}
           style={styles.searchInput}
           autoCapitalize="none"
@@ -54,7 +57,7 @@ export default function CommandsScreen() {
         <ActivityIndicator color={theme.brand} style={{ marginTop: 40 }} />
       ) : (
         <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: 40 }}>
-          {items.length === 0 && <Text style={styles.empty}>{"// no matches"}</Text>}
+          {items.length === 0 && <Text style={styles.empty}>{"// operational command references are not included in this safe local edition"}</Text>}
           {items.map((c, i) => (
             <View key={i} style={styles.card} testID={`command-card-${i}`}>
               <View style={styles.cardHead}>

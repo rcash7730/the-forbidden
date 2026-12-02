@@ -24,9 +24,9 @@
   ],
   "updated_files": ["/app/backend/tests/test_cyberdeck.py", "/app/test_reports/iteration_1.json"],
   "success_rate": {"backend": "100% (12/12)", "frontend": "100% of tested flows (Home, Library, Settings verified; Tools/Academy tabs exist in tab bar and were reachable — content rendering not exhaustively tapped but screens exist)"},
-  "seed_data_creation": "None — used built-in startup seed. Reset progress before/during tests via /api/progress/reset.",
+  "seed_data_creation": "Historical hosted-version test note. The current local app bundles its safe educational articles in frontend/src/data/.",
   "retest_needed": false,
   "should_main_agent_self_test": true,
-  "context_for_next_testing_agent": "Use EXPO_PUBLIC_BACKEND_URL from /app/frontend/.env (https://cyber-learn-43.preview.emergentagent.com). Backend pytest suite lives at /app/backend/tests/test_cyberdeck.py. Frontend tab labels are rendered as plain Text (no testID yet); use text selectors or add testIDs before deeper Playwright automation. Startup seed is idempotent and reseeds only when collection is empty — call POST /api/seed if you nuke a collection during a test.",
+  "context_for_next_testing_agent": "Historical report from the earlier JavaScript app. The current app is native Kotlin Android; build with ./gradlew assembleDebug and run native tests with ./gradlew testDebugUnitTest. Gemini generation is optional and requires a user-provided key.",
   "rca_of_issue": "N/A — no failures found."
 }

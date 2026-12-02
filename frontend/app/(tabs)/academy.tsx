@@ -11,9 +11,7 @@ import { api } from "@/src/api";
 import { useProgress } from "@/src/progress";
 
 const DIFFS = ["All", "Easy", "Medium", "Hard"];
-const CATS = ["All", "Recon", "Web", "Network", "Windows", "Cloud", "Wireless", "Password", "Social", "Linux", "Reporting"];
-const HERO_IMG = "https://images.unsplash.com/photo-1642345843526-6279c8880a49?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Nzd8MHwxfHNlYXJjaHwxfHxjeWJlcnB1bmslMjBzZXJ2ZXIlMjByb29tJTIwZGFya3xlbnwwfHx8fDE3ODM3NDA2Nzh8MA&ixlib=rb-4.1.0&q=85";
-
+const CATS = ["All"];
 const diffColor = (d: string) => d === "Easy" ? theme.success : d === "Medium" ? theme.warning : theme.error;
 
 export default function AcademyScreen() {
@@ -29,13 +27,16 @@ export default function AcademyScreen() {
     try {
       const data = await api.scenarios(diff === "All" ? undefined : diff, cat === "All" ? undefined : cat);
       setItems(data);
-    } catch {}
-    setLoading(false);
+    } catch (error: unknown) {
+      console.error("Local academy content could not be loaded.", error);
+    } finally {
+      setLoading(false);
+    }
   }, [diff, cat]);
 
   useEffect(() => { load(); }, [load]);
 
-  // refresh when returning to the screen (e.g. after saving an AI lab)
+  // refresh when returning to the screen
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const completed = new Set(progress?.completed_scenarios ?? []);
@@ -43,11 +44,11 @@ export default function AcademyScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
-        <ImageBackground source={{ uri: HERO_IMG }} style={styles.hero} imageStyle={{ borderRadius: radius.md }}>
+        <ImageBackground source={require("../../assets/images/app-image.png")} style={styles.hero} imageStyle={{ borderRadius: radius.md }}>
           <LinearGradient colors={["transparent", "rgba(11,13,15,0.96)"]} style={styles.heroScrim}>
             <Text style={styles.heroKicker}>{"// SCENARIO ACADEMY"}</Text>
-            <Text style={styles.heroTitle}>Train. Attack. Report.</Text>
-            <Text style={styles.heroSub}>{items.length} labs · earn XP · unlock ranks</Text>
+            <Text style={styles.heroTitle}>Learn. Review. Reflect.</Text>
+            <Text style={styles.heroSub}>{items.length} interactive labs available in this edition</Text>
           </LinearGradient>
         </ImageBackground>
 
@@ -58,7 +59,9 @@ export default function AcademyScreen() {
 
         <View style={{ padding: spacing.lg, gap: spacing.md }}>
           {loading && <ActivityIndicator color={theme.brand} />}
-          {!loading && items.length === 0 && <Text style={styles.empty}>{"// no scenarios in this tier"}</Text>}
+          {!loading && items.length === 0 && (
+            <Text style={styles.empty}>{"// operational labs are not included in this safe local edition"}</Text>
+          )}
           {items.map((s) => {
             const isDone = completed.has(s.slug);
             return (

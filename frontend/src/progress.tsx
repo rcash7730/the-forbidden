@@ -1,15 +1,8 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
-import { api } from "./api";
-
-type Progress = {
-  total_xp: number;
-  level: number;
-  completed_scenarios: string[];
-  achievements: { key: string; name: string; unlocked_at: string }[];
-};
+import { api, type UserProgress } from "./api";
 
 type Ctx = {
-  progress: Progress | null;
+  progress: UserProgress | null;
   refresh: () => Promise<void>;
   completeScenario: (slug: string, xp: number) => Promise<void>;
   reset: () => Promise<void>;
@@ -18,15 +11,10 @@ type Ctx = {
 const ProgressContext = createContext<Ctx | null>(null);
 
 export function ProgressProvider({ children }: { children: React.ReactNode }) {
-  const [progress, setProgress] = useState<Progress | null>(null);
+  const [progress, setProgress] = useState<UserProgress | null>(null);
 
   const refresh = useCallback(async () => {
-    try {
-      const p = await api.progress();
-      setProgress(p);
-    } catch (e) {
-      console.log("progress refresh failed", e);
-    }
+    setProgress(await api.progress());
   }, []);
 
   const completeScenario = useCallback(async (slug: string, xp: number) => {
@@ -40,8 +28,7 @@ export function ProgressProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    // eager seed & refresh
-    api.seed().catch(() => {}).finally(() => refresh());
+    refresh().catch((error: unknown) => console.error("Local progress could not be loaded.", error));
   }, [refresh]);
 
   return (

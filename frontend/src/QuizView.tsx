@@ -42,7 +42,9 @@ export function QuizView({
           ? Haptics.NotificationFeedbackType.Success
           : Haptics.NotificationFeedbackType.Error
       );
-    } catch {}
+    } catch (error: unknown) {
+      console.warn("Quiz haptic feedback is unavailable.", error);
+    }
   };
 
   const go = (dir: number) => {

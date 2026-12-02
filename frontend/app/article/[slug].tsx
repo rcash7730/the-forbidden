@@ -12,13 +12,30 @@ export default function ArticleScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const router = useRouter();
   const [article, setArticle] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
     if (!slug) return;
-    api.article(slug).then(setArticle).catch(() => setArticle(null));
+    api.article(slug)
+      .then(setArticle)
+      .catch((error: unknown) => setLoadError(error instanceof Error ? error.message : "Article could not be loaded."))
+      .finally(() => setLoading(false));
   }, [slug]);
 
-  if (!article) return <SafeAreaView style={styles.safe}><ActivityIndicator color={theme.brand} style={{ marginTop: 40 }} /></SafeAreaView>;
+  if (loading) return <SafeAreaView style={styles.safe}><ActivityIndicator color={theme.brand} style={{ marginTop: 40 }} /></SafeAreaView>;
+  if (!article) {
+    return (
+      <SafeAreaView style={styles.safe} edges={["top"]}>
+        <View style={styles.header}>
+          <Pressable onPress={() => router.back()} testID="back-btn"><Ionicons name="arrow-back" size={22} color={theme.brand} /></Pressable>
+          <Text style={styles.headerTitle}>LOCAL LIBRARY</Text>
+          <View style={{ width: 22 }} />
+        </View>
+        <Text style={styles.summary}>{loadError || "Article not found."}</Text>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>

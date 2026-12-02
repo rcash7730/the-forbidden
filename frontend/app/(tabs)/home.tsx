@@ -26,7 +26,9 @@ export default function HomeScreen() {
     try {
       const s = await api.stats();
       setStats(s);
-    } catch {}
+    } catch (error: unknown) {
+      console.error("Local dashboard stats could not be loaded.", error);
+    }
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -116,7 +118,7 @@ export default function HomeScreen() {
         <Text style={styles.section}>ACHIEVEMENTS</Text>
         {achievements.length === 0 ? (
           <View style={styles.card}>
-            <Text style={styles.dim}>{"// no unlocks yet — complete your first scenario"}</Text>
+            <Text style={styles.dim}>{"// no unlocks yet — take an offline study quiz to earn XP"}</Text>
           </View>
         ) : (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.md, paddingHorizontal: spacing.lg }}>

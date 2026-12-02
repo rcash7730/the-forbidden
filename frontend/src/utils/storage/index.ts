@@ -8,7 +8,7 @@
 // Namespaces: general KV -> getItem/setItem/removeItem (AsyncStorage);
 //             tokens/secrets -> secureGet/secureSet/secureRemove (Keychain).
 // Values are auto JSON-serialized (string|number|boolean|null) in this implementation — never JSON.stringify/parse yourself.
-// Helpers NEVER throw: a miss returns `fallback`, a failed write returns `false` (failures are SILENT).
+// Missing keys return `fallback`; storage and JSON errors propagate to the caller.
 // 
 // Use async/await for all storage operations.
 //
@@ -24,41 +24,26 @@ import { AssertNoExtras, StorageBase, StorageItemValue } from "./storage-base";
 
 export class Storage extends StorageBase {
   // General KV — backed by AsyncStorage.
-  // `fallback` is required and returned on any miss/parse error — a missing key looks identical to a stored `null`.
+  // `fallback` is required for a missing key; malformed stored JSON is an error.
   async getItem<Fallback extends StorageItemValue>(
     key: string,
     fallback: Fallback,
   ): Promise<Fallback | null> {
-    try {
-      const raw = await AsyncStorage.getItem(key);
-      return this.retrieve(raw, fallback);
-    } catch (e) {
-      this.warn("getItem", key, e);
-      return fallback;
-    }
+    const raw = await AsyncStorage.getItem(key);
+    return this.retrieve(raw, fallback);
   }
 
   async setItem<Value extends StorageItemValue>(
     key: string,
     value: Value,
   ): Promise<boolean> {
-    try {
-      await AsyncStorage.setItem(key, JSON.stringify(value));
-      return true;
-    } catch (e) {
-      this.warn("setItem", key, e);
-      return false;
-    }
+    await AsyncStorage.setItem(key, JSON.stringify(value));
+    return true;
   }
 
   async removeItem(key: string): Promise<boolean> {
-    try {
-      await AsyncStorage.removeItem(key);
-      return true;
-    } catch (e) {
-      this.warn("removeItem", key, e);
-      return false;
-    }
+    await AsyncStorage.removeItem(key);
+    return true;
   }
 
   // Sensitive values — Keychain (iOS) / EncryptedSharedPreferences (Android).
@@ -67,36 +52,21 @@ export class Storage extends StorageBase {
     key: string,
     fallback: Fallback,
   ): Promise<Fallback | null> {
-    try {
-      const raw = await SecureStore.getItemAsync(key);
-      return this.retrieve(raw, fallback);
-    } catch (e) {
-      this.warn("secureGet", key, e);
-      return fallback;
-    }
+    const raw = await SecureStore.getItemAsync(key);
+    return this.retrieve(raw, fallback);
   }
 
   async secureSet<Value extends StorageItemValue>(
     key: string,
     value: Value,
   ): Promise<boolean> {
-    try {
-      await SecureStore.setItemAsync(key, JSON.stringify(value));
-      return true;
-    } catch (e) {
-      this.warn("secureSet", key, e);
-      return false;
-    }
+    await SecureStore.setItemAsync(key, JSON.stringify(value));
+    return true;
   }
 
   async secureRemove(key: string): Promise<boolean> {
-    try {
-      await SecureStore.deleteItemAsync(key);
-      return true;
-    } catch (e) {
-      this.warn("secureRemove", key, e);
-      return false;
-    }
+    await SecureStore.deleteItemAsync(key);
+    return true;
   }
 }
 
